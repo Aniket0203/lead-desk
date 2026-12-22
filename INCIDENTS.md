@@ -9,7 +9,8 @@
 
 ## Bug 1 - Late-night leads are missing from the summary 
 
-
+The README says the server clock is IST, but AWS Lambda uses UTC by default.
+git 
  How I found it: I checked the start and end times used to build the summary in `digest.js`.
 
  Why it happened: The start time was missing the India timezone offset (`+05:30`). Because the server runs in UTC, it treated the start of the day as 5:30 AM IST instead of midnight, cutting off late-night leads.
@@ -41,8 +42,11 @@ Serverless functions (like AWS Lambda) can spin up multiple copies at once or re
  ## Bug 3: The leads list loads slowly
 
  How I found it: I checked the list route. The `README` notes that each database query takes about 10 ms, so too many queries add up fast.
+
  Why it happened: For every single lead in the list, the app ran two extra queries—a classic N+1 query problem.
+
  How I fixed it: I fetched the owner's name and notes count together in one query instead, and added a database index on `notes.lead_id` to make lookups faster.
+
  How I tested it: `test/list-speed.test.js` counts how many queries run when loading the list.
 
 ### Why the index helps
@@ -72,4 +76,21 @@ An index on `notes.lead_id` lets the database jump straight to the notes for a g
 
  How I tested it: I ran `test/notes-migration.test.js`. It failed before adding `004` and passed after.
 
+
+
+ ## Bug 6: Duplicate leads and extra thank-you emails
+
+ How I found it: I checked the `POST /api/leads` route and `EnquiryForm.jsx`.
+
+ Why it happened: Tapping submit again sends the same `submission_id`, but the server never checked if it had already seen it.
+
+ How I fixed it: I added a unique index on `submission_id` so the database rejects duplicates, and only sent the thank-you email when a brand-new lead is saved.
+
+ How I tested it: `test/duplicate.test.js` submits the same enquiry twice at the same time.
+ 
+ Known limitation: If sending the email fails after the lead is saved, retrying the request won't resend the email.
+
+### Why a unique index helps
+
+A unique index enforces the rule at the database level—even if two requests arrive at the exact same millisecond, only one row can be inserted.
  
