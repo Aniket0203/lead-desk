@@ -38,7 +38,20 @@ Serverless functions (like AWS Lambda) can spin up multiple copies at once or re
 
 
 
-## Bug 4: Managers can see leads from other teams**
+ ## Bug 3: The leads list loads slowly
+
+ How I found it: I checked the list route. The `README` notes that each database query takes about 10 ms, so too many queries add up fast.
+ Why it happened: For every single lead in the list, the app ran two extra queries—a classic N+1 query problem.
+ How I fixed it: I fetched the owner's name and notes count together in one query instead, and added a database index on `notes.lead_id` to make lookups faster.
+ How I tested it: `test/list-speed.test.js` counts how many queries run when loading the list.
+
+### Why the index helps
+
+An index on `notes.lead_id` lets the database jump straight to the notes for a given lead instead of scanning the whole `notes` table row by row.
+
+
+
+## Bug 4: Managers can see leads from other teams 
 
  How I found it: I checked `access.js` and every route that displays lead information.
 
