@@ -7,7 +7,7 @@
 
 
 
-## bug No 1 - Late-night leads are missing from the summary 
+## Bug 1 - Late-night leads are missing from the summary 
 
 
  How I found it: I checked the start and end times used to build the summary in `digest.js`.
@@ -18,7 +18,7 @@
 
  How I tested it: I ran `test/digest.test.js` with the timezone forced to UTC. It failed before the fix and passed after.
 
-## Why `+05:30` mattered
+## Why +05:30 mattered
 
 India Standard Time (IST) is 5 hours and 30 minutes ahead of UTC. Without `+05:30`, a timestamp like `00:00` can be read as `00:00 UTC`, which is `05:30 AM IST`—so leads between `12:00 AM` and `5:30 AM` IST got left out.
 
@@ -26,16 +26,30 @@ India Standard Time (IST) is 5 hours and 30 minutes ahead of UTC. Without `+05:3
 ## Bug 2: "Leads today" suddenly drops to zero
 
  How I found it: I checked `app.js` and the Lambda notes in the `README`.
+
  Why it happened: The app was storing today's lead count in memory inside each separate copy of the Lambda function. When a request hit a different copy (or a fresh one started), it didn't know about leads counted elsewhere.
+
  How I fixed it: Changed it to count today's leads (starting from midnight IST) directly from the database so every copy sees the same number.
+
  How I tested it: `test/stats.test.js` adds a lead using one app instance and checks the count from another.
 
 ## Why "in memory" failed here
-
 Serverless functions (like AWS Lambda) can spin up multiple copies at once or restart when idle. Memory resets on restart and isn't shared between copies—the database is the shared source of truth.
 
 
-## bug NO 5- ## Bug 5: Notes show up empty
+
+## Bug 4: Managers can see leads from other teams**
+
+ How I found it: I checked `access.js` and every route that displays lead information.
+
+ Why it happened: Managers were accidentally given the same full access as admins. On top of that, the lead detail and notes routes were missing access checks completely.
+
+ How I fixed it: I restricted managers so they can only view their own team's leads, and added that access check to both the detail and notes routes.
+
+ How I tested it: `test/access.test.js` checks that the list, detail, and notes routes all enforce the right access rules.
+
+
+ ## Bug 5: Notes show up empty
 
  How I found it: I checked the database migration files. Migration `003` was supposed to copy old notes from `body` to `content`.
 
